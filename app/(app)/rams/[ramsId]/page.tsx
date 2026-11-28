@@ -655,7 +655,7 @@ export default function RamsPage() {
           </p>
           <div className="space-y-3">
             {hazards.map((h, i) => (
-              <div key={i} className="border rounded-lg p-3 space-y-2">
+              <div key={i} className="break-inside-avoid border rounded-lg p-3 space-y-2">
                 <div className="flex items-start gap-2">
                   <span className="text-xs text-gray-400 mt-2 w-6">6.{i + 1}</span>
                   <div className="flex-1 space-y-2">
@@ -753,7 +753,7 @@ export default function RamsPage() {
           <p className="no-print text-xs text-gray-400 mb-3">The job process in phases — each step is a bullet under its heading.</p>
           <div className="space-y-4">
             {method.map((g, gi) => (
-              <div key={gi} className="border rounded-lg p-3">
+              <div key={gi} className="break-inside-avoid border rounded-lg p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-sm font-bold text-brand-navy shrink-0">Step {gi + 1}</span>
                   <input className={`${input} font-semibold`} placeholder="Phase title (e.g. Site setup)"
@@ -805,7 +805,7 @@ export default function RamsPage() {
           {/* SDS prompt + document library */}
           <DropZone onFiles={uploadSds} accept=".pdf,.doc,.docx,image/*" disabled={uploadingSds}
             className="no-print mb-4">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <div className="break-inside-avoid rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-sm text-amber-800 font-medium flex items-center gap-1.5">
               <FileText className="w-4 h-4 shrink-0" /> Add the SDS for each chemical to your document library
             </p>
@@ -839,7 +839,7 @@ export default function RamsPage() {
           )}
           <div className="space-y-4">
             {sections.coshhAssessments.map((a, i) => (
-              <div key={i} className="border rounded-lg p-4">
+              <div key={i} className="break-inside-avoid border rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <input className={`${input} font-semibold`} value={a.substance} placeholder="Chemical / product name & concentration"
                     onChange={(e) => setSection("coshhAssessments", sections.coshhAssessments.map((x, xi) => xi === i ? { ...x, substance: e.target.value } : x))} />
@@ -909,7 +909,7 @@ export default function RamsPage() {
           {/* Editable rows */}
           <div className="no-print space-y-3">
             {sections.operatives.map((o, i) => (
-              <div key={o.id || i} className="border rounded-lg p-3">
+              <div key={o.id || i} className="break-inside-avoid border rounded-lg p-3">
                 <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center">
                   <input className={input} placeholder="Name" value={o.name}
                     onChange={(e) => setOp(i, "name", e.target.value)} />

@@ -6,14 +6,21 @@
 // we temporarily force it visible off-screen at A4 width so html2canvas can see it.
 // In the cloned DOM (never the live page): drop print-hidden controls, reveal
 // print-only content, and swap form fields for plain text so nothing is clipped.
+// A4 geometry shared by the clone-time page-break pass and the slicer, so the
+// breaks pushed in the DOM land exactly on the printed page boundaries.
+const A4 = { wMM: 210, hMM: 297, marginMM: 8 }
+const CONTENT_RATIO = (A4.hMM - 2 * A4.marginMM) / (A4.wMM - 2 * A4.marginMM)
+
 function cleanCloneForPrint(clonedDoc: Document) {
   const style = clonedDoc.createElement("style")
   // The plain-font override matters: html2canvas mis-measures spaces with the
   // app's adjusted web fonts, silently gluing words together in the PDF.
+  // Shadows rasterise as murky halos, so they're dropped for print.
   style.textContent = `
     .no-print,[class~="print:hidden"]{display:none !important}
     [class~="print:block"]{display:block !important}
-    *{font-family:Arial,Helvetica,sans-serif !important;font-kerning:none !important;font-variant-ligatures:none !important}
+    *{font-family:Arial,Helvetica,sans-serif !important;font-kerning:none !important;font-variant-ligatures:none !important;box-shadow:none !important}
+    [data-pdf-root="1"] section{border:1px solid #e5e7eb !important}
   `
   clonedDoc.head.appendChild(style)
 
@@ -23,7 +30,7 @@ function cleanCloneForPrint(clonedDoc: Document) {
   // each push reflows what follows before it's measured.
   const root = clonedDoc.querySelector<HTMLElement>('[data-pdf-root="1"]')
   if (root) {
-    const pageH = root.getBoundingClientRect().width * (297 / 210)
+    const pageH = root.getBoundingClientRect().width * CONTENT_RATIO
     root
       .querySelectorAll<HTMLElement>(".break-inside-avoid, figure, section, h2")
       .forEach((c) => {
@@ -88,23 +95,36 @@ export async function elementToPdfBlob(el: HTMLElement, opts?: { width?: number 
     if (wasHidden) el.setAttribute("style", prevStyle)
   }
 
+  // Slice the master canvas into true pages, each drawn inside real A4 margins
+  // (content no longer runs flush to the paper edges).
   const pdf = new jsPDF({ unit: "pt", format: "a4" })
-  const pageW = pdf.internal.pageSize.getWidth()
-  const pageH = pdf.internal.pageSize.getHeight()
-  const imgW = pageW
-  const imgH = (canvas.height * pageW) / canvas.width
-  const img = canvas.toDataURL("image/jpeg", 0.92)
+  const mmToPt = 72 / 25.4
+  const marginPt = A4.marginMM * mmToPt
+  const contentWPt = pdf.internal.pageSize.getWidth() - 2 * marginPt
+  const pagePx = Math.floor(canvas.width * CONTENT_RATIO)
 
-  let heightLeft = imgH
-  let position = 0
-  pdf.addImage(img, "JPEG", 0, position, imgW, imgH)
-  heightLeft -= pageH
-  // The 6pt tolerance stops a rounding sliver becoming a blank trailing page.
-  while (heightLeft > 6) {
-    position -= pageH
-    pdf.addPage()
-    pdf.addImage(img, "JPEG", 0, position, imgW, imgH)
-    heightLeft -= pageH
+  let page = 0
+  for (let y = 0; y < canvas.height; y += pagePx) {
+    const sliceH = Math.min(pagePx, canvas.height - y)
+    if (sliceH < 12) break // rounding sliver — not a real page
+    const pc = document.createElement("canvas")
+    pc.width = canvas.width
+    pc.height = sliceH
+    const ctx = pc.getContext("2d")
+    if (!ctx) break
+    ctx.fillStyle = "#ffffff"
+    ctx.fillRect(0, 0, pc.width, pc.height)
+    ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH)
+    if (page > 0) pdf.addPage()
+    pdf.addImage(
+      pc.toDataURL("image/jpeg", 0.92),
+      "JPEG",
+      marginPt,
+      marginPt,
+      contentWPt,
+      (sliceH * contentWPt) / canvas.width
+    )
+    page++
   }
   return pdf.output("blob")
 }
