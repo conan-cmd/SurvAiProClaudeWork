@@ -205,6 +205,11 @@ export default function RamsPage() {
   const pdfRef = useRef<HTMLDivElement>(null)
   const coshhRef = useRef<HTMLElement>(null)
   const [coshhPdfBusy, setCoshhPdfBusy] = useState(false)
+  // Inline edit of the client (name/email) without leaving the RAMS.
+  const [editClient, setEditClient] = useState(false)
+  const [clientName, setClientName] = useState("")
+  const [clientEmail, setClientEmail] = useState("")
+  const [savingClient, setSavingClient] = useState(false)
   // AI fill of a COSHH card from an SDS in the document library (or the name).
   const [fillIdx, setFillIdx] = useState<number | null>(null)
   const [fillDoc, setFillDoc] = useState("")
@@ -446,6 +451,29 @@ export default function RamsPage() {
     }
   }
 
+  const saveClient = async () => {
+    if (!rams || !clientName.trim()) {
+      toast.error("Enter the client's name")
+      return
+    }
+    setSavingClient(true)
+    try {
+      const res = await fetch(`/api/surveys/${rams.survey.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientName: clientName.trim(), clientEmail: clientEmail.trim() }),
+      })
+      if (!res.ok) throw new Error((await res.json()).error || "Couldn't save")
+      setRams((r) => (r ? { ...r, survey: { ...r.survey, clientName: clientName.trim(), clientEmail: clientEmail.trim() || null } } : r))
+      setEditClient(false)
+      toast.success("Client updated")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save the client")
+    } finally {
+      setSavingClient(false)
+    }
+  }
+
   const openSend = () => {
     setSendTo(rams?.survey.clientEmail || "")
     setSendMessage("")
@@ -593,7 +621,29 @@ export default function RamsPage() {
           <h2 className="font-semibold text-brand-navy mb-3">1. Company &amp; job details</h2>
           <div className="text-sm text-gray-600 space-y-1 mb-3">
             <div><span className="text-gray-400">Contractor:</span> {rams.organization.name}</div>
-            <div><span className="text-gray-400">Client:</span> {rams.survey.clientName}</div>
+            {editClient ? (
+              <div className="no-print flex flex-wrap items-center gap-2 py-1">
+                <input className={`${input} max-w-[200px]`} value={clientName} placeholder="Client name"
+                  onChange={(e) => setClientName(e.target.value)} />
+                <input className={`${input} max-w-[240px]`} type="text" inputMode="email" value={clientEmail}
+                  placeholder="client@email.com" onChange={(e) => setClientEmail(e.target.value)} />
+                <button onClick={saveClient} disabled={savingClient}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-blue text-white rounded-lg text-xs font-semibold disabled:opacity-50">
+                  {savingClient ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Save
+                </button>
+                <button onClick={() => setEditClient(false)} disabled={savingClient}
+                  className="text-xs text-gray-500 hover:underline">Cancel</button>
+              </div>
+            ) : (
+              <div>
+                <span className="text-gray-400">Client:</span> {rams.survey.clientName}
+                {rams.survey.clientEmail && <span className="text-gray-400"> · {rams.survey.clientEmail}</span>}{" "}
+                <button onClick={() => { setClientName(rams.survey.clientName); setClientEmail(rams.survey.clientEmail || ""); setEditClient(true) }}
+                  className="no-print text-brand-blue text-xs font-medium hover:underline">
+                  Edit
+                </button>
+              </div>
+            )}
             <div>
               <span className="text-gray-400">Site address:</span> {rams.survey.clientAddress}{" "}
               <Link href={`/surveys/${rams.survey.id}?editAddress=1`}
