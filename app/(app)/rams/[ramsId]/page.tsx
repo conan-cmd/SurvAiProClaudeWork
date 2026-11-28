@@ -1080,6 +1080,29 @@ export default function RamsPage() {
         </section>
       </div>
 
+      {/* Same actions as the top toolbar — after a long edit you shouldn't have
+          to scroll back up to act. */}
+      <div className="no-print flex flex-wrap items-center justify-end gap-2">
+        <button onClick={regenerate} disabled={regenerating}
+          className="inline-flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm font-medium bg-white hover:bg-gray-50 disabled:opacity-50">
+          {regenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          Regenerate
+        </button>
+        <button onClick={downloadPdf} disabled={pdfBusy}
+          className="inline-flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm font-medium bg-white hover:bg-gray-50 disabled:opacity-50">
+          {pdfBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} PDF
+        </button>
+        <button onClick={copyClientLink}
+          title="Copy a read-only link to this RAMS for the client (no signing section)"
+          className="inline-flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm font-medium bg-white hover:bg-gray-50">
+          <Link2 className="w-4 h-4" /> Client link
+        </button>
+        <button onClick={openSend}
+          className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-blue text-white rounded-lg text-sm font-semibold hover:bg-blue-700">
+          <Send className="w-4 h-4" /> Send to client
+        </button>
+      </div>
+
       {sendOpen && (
         <div className="no-print fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
           onClick={() => !sending && setSendOpen(false)}>
