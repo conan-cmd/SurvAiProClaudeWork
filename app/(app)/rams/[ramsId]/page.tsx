@@ -713,7 +713,7 @@ export default function RamsPage() {
                       })}
                     </div>
                   </div>
-                  <button onClick={() => rmHaz(i)} className="no-print p-1.5 text-gray-300 hover:text-red-600" aria-label="Remove hazard">
+                  <button onClick={() => rmHaz(i)} className="no-print p-1.5 text-gray-500 hover:text-red-600" aria-label="Remove hazard">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -758,7 +758,7 @@ export default function RamsPage() {
                   <span className="text-sm font-bold text-brand-navy shrink-0">Step {gi + 1}</span>
                   <input className={`${input} font-semibold`} placeholder="Phase title (e.g. Site setup)"
                     value={g.title} onChange={(e) => setGroupTitle(gi, e.target.value)} />
-                  <button onClick={() => rmGroup(gi)} className="no-print p-1.5 text-gray-300 hover:text-red-600" aria-label="Remove phase">
+                  <button onClick={() => rmGroup(gi)} className="no-print p-1.5 text-gray-500 hover:text-red-600" aria-label="Remove phase">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -767,7 +767,7 @@ export default function RamsPage() {
                     <li key={si} className="flex items-start gap-2">
                       <span className="text-gray-300 mt-2 shrink-0">•</span>
                       <textarea spellCheck rows={1} className={input} value={s} onChange={(e) => setStep(gi, si, e.target.value)} />
-                      <button onClick={() => rmStep(gi, si)} className="no-print p-1.5 text-gray-300 hover:text-red-600" aria-label="Remove step">
+                      <button onClick={() => rmStep(gi, si)} className="no-print p-1.5 text-gray-500 hover:text-red-600" aria-label="Remove step">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </li>
