@@ -272,7 +272,7 @@ export default function PublicRamsPage() {
               <h2 className="font-bold text-gray-900">Sign to confirm you&apos;ve read this RAMS</h2>
             </div>
             <p className="text-sm text-gray-500 mb-4">
-              By signing you confirm you have read and understood this RAMS and agree to follow the control measures.
+              By signing you confirm you have read and understood this RAMS — including the COSHH assessments for the chemicals used — and agree to follow the control measures.
             </p>
 
             {data.operatives.length > 0 && (

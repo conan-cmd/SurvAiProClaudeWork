@@ -24,6 +24,32 @@ function cleanCloneForPrint(clonedDoc: Document) {
   `
   clonedDoc.head.appendChild(style)
 
+  // Swap form fields for plain text BEFORE measuring page breaks: the text is
+  // usually taller than the fixed-height field, and swapping after measurement
+  // made everything drift past the calculated break points (cut boxes, stray
+  // blank areas). Fields hidden by the print styles are dropped entirely —
+  // replacing them with visible text duplicated every list in the PDF.
+  clonedDoc.querySelectorAll("textarea,input,select").forEach((node) => {
+    const el = node as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    if (clonedDoc.defaultView?.getComputedStyle(el).display === "none") {
+      el.remove()
+      return
+    }
+    let text = ""
+    if (el.tagName === "SELECT") {
+      const sel = el as HTMLSelectElement
+      text = sel.options[sel.selectedIndex]?.text ?? ""
+    } else if ((el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio") {
+      text = (el as HTMLInputElement).checked ? "☑" : "☐"
+    } else {
+      text = (el as HTMLInputElement).value ?? ""
+    }
+    const div = clonedDoc.createElement("div")
+    div.textContent = text
+    div.style.cssText = "white-space:pre-wrap;font:inherit;color:inherit;padding:1px 0;min-height:1em"
+    el.parentNode?.replaceChild(div, el)
+  })
+
   // Push blocks (photos, cards, callouts, headings) that would straddle an A4
   // page boundary down onto the next page, so the raster slicing never cuts an
   // element in half. Runs on the laid-out clone; measured in document order so
@@ -47,23 +73,6 @@ function cleanCloneForPrint(clonedDoc: Document) {
         }
       })
   }
-
-  clonedDoc.querySelectorAll("textarea,input,select").forEach((node) => {
-    const el = node as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    let text = ""
-    if (el.tagName === "SELECT") {
-      const sel = el as HTMLSelectElement
-      text = sel.options[sel.selectedIndex]?.text ?? ""
-    } else if ((el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio") {
-      text = (el as HTMLInputElement).checked ? "☑" : "☐"
-    } else {
-      text = (el as HTMLInputElement).value ?? ""
-    }
-    const div = clonedDoc.createElement("div")
-    div.textContent = text
-    div.style.cssText = "white-space:pre-wrap;font:inherit;color:inherit;padding:1px 0;min-height:1em"
-    el.parentNode?.replaceChild(div, el)
-  })
 }
 
 export async function elementToPdfBlob(el: HTMLElement, opts?: { width?: number }): Promise<Blob> {
