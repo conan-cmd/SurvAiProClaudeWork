@@ -905,7 +905,34 @@ export default function RamsPage() {
 
         {/* 10b. Per-chemical COSHH assessments */}
         <section ref={coshhRef} className="bg-white rounded-xl shadow-sm p-5">
-          <div className="flex items-center justify-between gap-2 mb-1">
+          {/* Print-only document header — makes the standalone COSHH PDF (and the
+              section inside the full RAMS PDF) read as a proper branded document. */}
+          <div className="hidden print:block mb-5">
+            <div className="flex items-center justify-between gap-3 pb-3 mb-3" style={{ borderBottom: `3px solid ${brand}` }}>
+              <div className="flex items-center gap-3">
+                {rams.organization.logoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={rams.organization.logoUrl} alt="" className="h-10 w-auto object-contain" />
+                )}
+                <div>
+                  <div className="text-lg font-bold" style={{ color: brand }}>COSHH Assessment</div>
+                  <div className="text-xs text-gray-500">Control of Substances Hazardous to Health</div>
+                </div>
+              </div>
+              <div className="text-right text-[11px] text-gray-500 leading-tight">
+                <div className="font-semibold text-gray-700">{rams.organization.name}</div>
+                {rams.organization.phone && <div>{rams.organization.phone}</div>}
+                <div>Date: {new Date().toLocaleDateString("en-GB")}</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+              <div><span className="text-gray-400">Job:</span> <span className="font-medium text-gray-800">{rams.survey.title}</span></div>
+              <div><span className="text-gray-400">Client:</span> <span className="font-medium text-gray-800">{rams.survey.clientName}</span></div>
+              <div className="col-span-2"><span className="text-gray-400">Site:</span> <span className="font-medium text-gray-800">{rams.survey.clientAddress}</span></div>
+            </div>
+          </div>
+
+          <div className="no-print flex items-center justify-between gap-2 mb-1">
             <h2 className="font-semibold text-brand-navy">10b. COSHH assessments — per chemical</h2>
             <button onClick={downloadCoshhPdf} disabled={coshhPdfBusy || !sections.coshhAssessments.length}
               title="Download the COSHH assessments as their own PDF"
@@ -957,9 +984,10 @@ export default function RamsPage() {
           )}
           <div className="space-y-4">
             {sections.coshhAssessments.map((a, i) => (
-              <div key={i} className="break-inside-avoid border rounded-lg p-4">
+              <div key={i} className="break-inside-avoid border rounded-lg p-4" style={{ borderLeft: `4px solid ${brand}` }}>
                 <div className="flex items-center gap-2 mb-3">
-                  <input className={`${input} font-semibold`} value={a.substance} placeholder="Chemical / product name & concentration"
+                  <span className="hidden print:inline-flex shrink-0 w-6 h-6 rounded-full text-white text-xs font-bold items-center justify-center" style={{ background: brand }}>{i + 1}</span>
+                  <input className={`${input} font-semibold text-base`} value={a.substance} placeholder="Chemical / product name & concentration"
                     onChange={(e) => setSection("coshhAssessments", sections.coshhAssessments.map((x, xi) => xi === i ? { ...x, substance: e.target.value } : x))} />
                   <button onClick={() => openFill(i)} title="Fill the blank fields with AI — from an SDS sheet or the product name"
                     className="no-print inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100 shrink-0">
@@ -991,7 +1019,7 @@ export default function RamsPage() {
                 <div className="grid sm:grid-cols-2 gap-3">
                   {COSHH_FIELDS.map(({ key, label }) => (
                     <div key={key}>
-                      <label className="block text-[11px] text-gray-400 mb-0.5">{label}</label>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-0.5">{label}</label>
                       <textarea spellCheck rows={2} className={input} value={a[key]}
                         onChange={(e) => setSection("coshhAssessments", sections.coshhAssessments.map((x, xi) => xi === i ? { ...x, [key]: e.target.value } : x))} />
                     </div>
@@ -1004,6 +1032,10 @@ export default function RamsPage() {
             className="no-print mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-blue hover:underline">
             <Plus className="w-4 h-4" /> Add chemical
           </button>
+          <p className="hidden print:block mt-4 pt-3 border-t text-[10px] text-gray-400">
+            Assessments to be read alongside the manufacturers&apos; Safety Data Sheets, which are held on file by{" "}
+            {rams.organization.name}. Operatives must be briefed on these controls before work starts.
+          </p>
         </section>
 
         {/* 11. Competency */}
