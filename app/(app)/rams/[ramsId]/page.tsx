@@ -203,6 +203,12 @@ export default function RamsPage() {
   const [sendMessage, setSendMessage] = useState("")
   const [sending, setSending] = useState(false)
   const pdfRef = useRef<HTMLDivElement>(null)
+  const coshhRef = useRef<HTMLElement>(null)
+  const [coshhPdfBusy, setCoshhPdfBusy] = useState(false)
+  // AI fill of a COSHH card from an SDS in the document library (or the name).
+  const [fillIdx, setFillIdx] = useState<number | null>(null)
+  const [fillDoc, setFillDoc] = useState("")
+  const [filling, setFilling] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Accumulate concurrent field edits so a quick edit to one field never drops
   // a pending edit to another before the debounced flush fires.
@@ -371,6 +377,60 @@ export default function RamsPage() {
     saveMethod(method.map((g, j) => (j === gi ? { ...g, steps: [...g.steps, ""] } : g)))
   const rmStep = (gi: number, si: number) =>
     saveMethod(method.map((g, j) => (j === gi ? { ...g, steps: g.steps.filter((_, k) => k !== si) } : g)))
+
+  const downloadCoshhPdf = async () => {
+    if (!coshhRef.current) return
+    setCoshhPdfBusy(true)
+    try {
+      const { exportAndShare } = await import("@/lib/pdf")
+      const base = (rams.survey.title || "COSHH").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "")
+      await exportAndShare(coshhRef.current, `${base || "COSHH"}-COSHH.pdf`, `${rams.survey.title} COSHH assessments`)
+    } catch {
+      toast.error("Couldn't create the PDF — please try again.")
+    } finally {
+      setCoshhPdfBusy(false)
+    }
+  }
+
+  const openFill = (i: number) => {
+    const name = (sections.coshhAssessments[i]?.substance || "").toLowerCase().split(/\s+/)[0] || ""
+    const match = name.length >= 3 ? documents.find((d) => d.name.toLowerCase().includes(name)) : undefined
+    setFillDoc(match?.id || "")
+    setFillIdx(i)
+  }
+
+  const aiFill = async (i: number) => {
+    setFilling(true)
+    try {
+      const res = await fetch(`/api/rams/${ramsId}/coshh-fill`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          substance: sections.coshhAssessments[i]?.substance || undefined,
+          documentId: fillDoc || undefined,
+        }),
+      })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.error)
+      // Fill blanks only — anything the user already typed stays theirs.
+      setSection("coshhAssessments", sections.coshhAssessments.map((x, xi) => {
+        if (xi !== i) return x
+        const next = { ...x }
+        for (const key of Object.keys(EMPTY_COSHH) as (keyof CoshhAssessment)[]) {
+          if (!next[key]?.trim() && d.assessment?.[key]) next[key] = d.assessment[key]
+        }
+        return next
+      }))
+      toast.success(fillDoc
+        ? "Drafted from the SDS — review before relying on it"
+        : "Drafted from product knowledge — check against the manufacturer's SDS")
+      setFillIdx(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't draft the assessment")
+    } finally {
+      setFilling(false)
+    }
+  }
 
   const downloadPdf = async () => {
     if (!pdfRef.current) return
@@ -794,8 +854,16 @@ export default function RamsPage() {
         {listSection("10. COSHH & hazardous substances", "coshh")}
 
         {/* 10b. Per-chemical COSHH assessments */}
-        <section className="bg-white rounded-xl shadow-sm p-5">
-          <h2 className="font-semibold text-brand-navy mb-1">10b. COSHH assessments — per chemical</h2>
+        <section ref={coshhRef} className="bg-white rounded-xl shadow-sm p-5">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <h2 className="font-semibold text-brand-navy">10b. COSHH assessments — per chemical</h2>
+            <button onClick={downloadCoshhPdf} disabled={coshhPdfBusy || !sections.coshhAssessments.length}
+              title="Download the COSHH assessments as their own PDF"
+              className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40">
+              {coshhPdfBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
+              COSHH PDF
+            </button>
+          </div>
           <p className="no-print text-xs text-gray-400 mb-3">
             AI-drafted from the chemicals on this job. <strong>Check every assessment against the
             manufacturer&apos;s actual Safety Data Sheet</strong> before relying on it — concentrations and
@@ -843,12 +911,33 @@ export default function RamsPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <input className={`${input} font-semibold`} value={a.substance} placeholder="Chemical / product name & concentration"
                     onChange={(e) => setSection("coshhAssessments", sections.coshhAssessments.map((x, xi) => xi === i ? { ...x, substance: e.target.value } : x))} />
+                  <button onClick={() => openFill(i)} title="Fill the blank fields with AI — from an SDS sheet or the product name"
+                    className="no-print inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100 shrink-0">
+                    <Sparkles className="w-3.5 h-3.5" /> AI fill
+                  </button>
                   <button onClick={() => confirm(`Remove the assessment for "${a.substance || "this chemical"}"?`) &&
                       setSection("coshhAssessments", sections.coshhAssessments.filter((_, xi) => xi !== i))}
                     aria-label="Remove chemical" className="no-print p-1.5 text-gray-400 hover:text-red-600">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
+                {fillIdx === i && (
+                  <div className="no-print mb-3 flex flex-wrap items-center gap-2 bg-violet-50 border border-violet-200 rounded-lg p-2.5">
+                    <select value={fillDoc} onChange={(e) => setFillDoc(e.target.value)}
+                      className="flex-1 min-w-[180px] text-sm border rounded-lg px-2 py-1.5 bg-white">
+                      <option value="">No SDS — draft from the product name</option>
+                      {documents.map((d) => (
+                        <option key={d.id} value={d.id}>From SDS: {d.name}</option>
+                      ))}
+                    </select>
+                    <button onClick={() => aiFill(i)} disabled={filling}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
+                      {filling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Fill
+                    </button>
+                    <button onClick={() => setFillIdx(null)} disabled={filling}
+                      className="px-2 py-1.5 text-sm text-gray-500 hover:underline">Cancel</button>
+                  </div>
+                )}
                 <div className="grid sm:grid-cols-2 gap-3">
                   {COSHH_FIELDS.map(({ key, label }) => (
                     <div key={key}>
