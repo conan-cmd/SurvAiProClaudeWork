@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SurvAIPro</string>
+    <string name="title_activity_main">SurvAIPro</string>
+    <string name="package_name">com.survaipro.app</string>
+    <string name="custom_url_scheme">com.survaipro.app</string>
+</resources>
