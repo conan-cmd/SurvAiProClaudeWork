@@ -87,6 +87,30 @@ export async function POST(request: NextRequest) {
       console.error("Sample survey seed failed:", err)
     }
 
+    // Tell the admins the moment an account exists — the trial-started alert
+    // only fires at checkout, which misses everyone who stalls at the plan
+    // picker (exactly who's worth a follow-up). Best-effort, never blocks.
+    try {
+      const { adminEmails } = await import("@/lib/admin")
+      const { sendEmail, emailEnabled } = await import("@/lib/email")
+      const admins = adminEmails()
+      if (admins.length && emailEnabled()) {
+        await sendEmail({
+          to: admins,
+          fromName: "SurvAIPro",
+          subject: `👋 New SurvAIPro signup — ${companyName}`,
+          html: `<div style="font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">
+            <p><strong>${companyName}</strong> just created a SurvAIPro account.</p>
+            <p>Email: ${email}${name ? `<br/>Name: ${name}` : ""}</p>
+            <p style="color:#6b7280;font-size:13px">They haven't picked a plan yet — a separate alert follows if they start a trial. See Admin &rarr; Usage for detail.</p>
+          </div>`,
+          text: `${companyName} just created a SurvAIPro account.\nEmail: ${email}${name ? `\nName: ${name}` : ""}\n\nThey haven't picked a plan yet — a separate alert follows if they start a trial.`,
+        })
+      }
+    } catch (err) {
+      console.error("Signup admin alert failed:", err)
+    }
+
     return NextResponse.json({ success: true, organizationId: organization.id })
   } catch (error) {
     console.error("Registration error:", error)
