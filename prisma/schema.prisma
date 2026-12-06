@@ -659,6 +659,11 @@ model PricingLineItem {
   vat                   Float           @default(0)
   discount              Float           @default(0)
   isOptional            Boolean         @default(false)
+  // Contract pricing: null = one-off work; "weekly" | "monthly" | "annual"
+  // marks a recurring contract service, shown with weekly/monthly/annual
+  // equivalents and EXCLUDED from the one-off job total (and so from
+  // deposits, invoices and deal values).
+  billingPeriod         String?
 
   // Internal-only subcontractor record: who this line is subbed to and their
   // cost to us. NEVER client-facing — public routes must strip or explicitly

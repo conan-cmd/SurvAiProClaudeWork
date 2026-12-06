@@ -1,4 +1,4 @@
-import { formatCurrency, calculateProposalTotals, lineNet, isVideoFile, PricingItem } from "@/lib/utils"
+import { formatCurrency, calculateProposalTotals, contractTotals, isContractLine, BILLING_PERIOD_LABELS, BillingPeriod, formatNetPlusVat, lineNet, isVideoFile, PricingItem } from "@/lib/utils"
 import { ZoomableImage, ZoomableGallery } from "@/components/zoomable-image"
 import { parseAnnotations, AnnotationOverlay, AnnotationLegend } from "@/lib/photo-annotations"
 
@@ -223,7 +223,10 @@ function PricingSection({ data }: { data: ProposalDocumentData }) {
     return <p className="text-gray-400 italic">No pricing added yet.</p>
   }
   const totals = calculateProposalTotals(items)
-  const optional = items.filter((i) => i.isOptional)
+  const optional = items.filter((i) => i.isOptional && !isContractLine(i))
+  const oneOff = items.filter((i) => !i.isOptional && !isContractLine(i))
+  const contract = items.filter(isContractLine)
+  const ct = contractTotals(items)
 
   return (
     <div className="overflow-x-auto">
@@ -233,7 +236,7 @@ function PricingSection({ data }: { data: ProposalDocumentData }) {
       <div className="sm:hidden">
         <div className="border-b-2" style={{ borderColor: data.organization.brandColor }} />
         <div className="divide-y divide-gray-100">
-          {items.filter((i) => !i.isOptional).map((item) => (
+          {oneOff.map((item) => (
             <div key={item.id} className="py-3">
               <div className="text-sm text-gray-900 leading-snug">
                 {item.description}
@@ -270,7 +273,7 @@ function PricingSection({ data }: { data: ProposalDocumentData }) {
           </tr>
         </thead>
         <tbody>
-          {items.filter((i) => !i.isOptional).map((item) => (
+          {oneOff.map((item) => (
             <tr key={item.id} className="border-b border-gray-100">
               <td className="py-2.5 pr-2">
                 {item.description}
@@ -331,6 +334,39 @@ function PricingSection({ data }: { data: ProposalDocumentData }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {ct.hasContract && (
+        <div className="mt-6 break-inside-avoid">
+          <h4 className="font-semibold text-sm mb-2">Regular contract services</h4>
+          <div className="divide-y divide-gray-100 border-t border-b">
+            {contract.map((item) => (
+              <div key={item.id} className="py-2.5 flex items-baseline justify-between gap-3">
+                <div className="text-sm text-gray-900 leading-snug">
+                  {item.description}
+                  <span className="text-xs text-gray-500 ml-2 whitespace-nowrap">{item.quantity} {item.unit}</span>
+                </div>
+                <div className="text-sm font-semibold whitespace-nowrap">
+                  {formatCurrency(lineNet(item))} <span className="font-normal text-gray-500">{BILLING_PERIOD_LABELS[item.billingPeriod as BillingPeriod]}{item.vat > 0 ? " + VAT" : ""}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {([["Weekly", ct.weekly], ["Monthly", ct.monthly], ["Annual", ct.annual]] as const).map(([label, t]) => (
+              <div key={label} className="rounded-lg border p-2.5" style={label === "Annual" ? { borderColor: data.organization.brandColor } : undefined}>
+                <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+                <div className="text-sm sm:text-base font-bold" style={{ color: data.organization.brandColor }}>
+                  {formatCurrency(t.subtotal)}
+                </div>
+                <div className="text-[11px] text-gray-500">{t.vat > 0.005 ? `${formatNetPlusVat(t)}` : "\u00a0"}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-gray-400">
+            Contract costs are shown separately from the one-off works total above. Monthly figures use the standard 52-week year (weekly × 52 ÷ 12).
+          </p>
         </div>
       )}
     </div>

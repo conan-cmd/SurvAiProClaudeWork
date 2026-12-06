@@ -33,7 +33,7 @@ export async function POST(
           pricingLineItems: {
             select: {
               id: true, quantity: true, unitPrice: true,
-              vat: true, discount: true, isOptional: true,
+              vat: true, discount: true, isOptional: true, billingPeriod: true,
             },
           },
         },
@@ -58,7 +58,7 @@ export async function POST(
   // Only optional items that actually belong to this proposal are honoured.
   const items = link.proposal.pricingLineItems
   const requestedIds = new Set(parsed.data.selectedOptionalIds ?? [])
-  const chosenOptional = items.filter((i) => i.isOptional && requestedIds.has(i.id))
+  const chosenOptional = items.filter((i) => i.isOptional && !i.billingPeriod && requestedIds.has(i.id))
   const base = calculateProposalTotals(items).total
   const optionalsTotal = chosenOptional.reduce((sum, i) => sum + lineGross(i), 0)
   const agreedTotal = Math.round((base + optionalsTotal) * 100) / 100

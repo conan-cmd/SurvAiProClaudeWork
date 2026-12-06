@@ -230,7 +230,7 @@ export default async function SharedProposalPage({
             brandColor={p.organization.brandColor}
             baseTotal={calculateProposalTotals(p.pricingLineItems).total}
             optionalItems={p.pricingLineItems
-              .filter((i) => i.isOptional)
+              .filter((i) => i.isOptional && !i.billingPeriod)
               .map((i) => ({ id: i.id, description: i.description, amount: lineGross(i) }))}
           />
         )}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Plus, Trash2, Copy, HardHat, GripVertical, Sparkles, Loader2 } from "lucide-react"
-import { formatCurrency, calculateProposalTotals, lineNet } from "@/lib/utils"
+import { formatCurrency, calculateProposalTotals, contractTotals, lineNet } from "@/lib/utils"
 
 export type EditableLineItem = {
   id: string
@@ -14,6 +14,7 @@ export type EditableLineItem = {
   vat: number
   discount: number
   isOptional: boolean
+  billingPeriod?: string | null
   // Internal-only subcontractor record — saved with the line, stripped from
   // every client-facing page before render.
   subcontractorName?: string | null
@@ -328,12 +329,25 @@ export function PricingEditor({
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs font-medium text-gray-600 cursor-pointer select-none">
-                <input type="checkbox" checked={item.isOptional}
-                  onChange={(e) => update(item.id, { isOptional: e.target.checked })}
-                  className="rounded accent-blue-600" />
-                Optional extra (shown to client, excluded from total)
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <select value={item.billingPeriod || ""}
+                  title="One-off work, or a regular contract service priced per week/month/year — contract services show a weekly/monthly/annual cost summary and sit outside the one-off job total"
+                  onChange={(e) => update(item.id, { billingPeriod: e.target.value || null, ...(e.target.value ? { isOptional: false } : {}) })}
+                  className={`text-xs border rounded-lg px-2 py-1 font-medium ${item.billingPeriod ? "bg-blue-50 border-blue-300 text-blue-800" : "text-gray-600"}`}>
+                  <option value="">One-off job</option>
+                  <option value="weekly">Contract — per week</option>
+                  <option value="monthly">Contract — per month</option>
+                  <option value="annual">Contract — per year</option>
+                </select>
+                {!item.billingPeriod && (
+                  <label className="flex items-center gap-2 text-xs font-medium text-gray-600 cursor-pointer select-none">
+                    <input type="checkbox" checked={item.isOptional}
+                      onChange={(e) => update(item.id, { isOptional: e.target.checked })}
+                      className="rounded accent-blue-600" />
+                    Optional extra (shown to client, excluded from total)
+                  </label>
+                )}
+              </div>
               <button type="button" onClick={() => toggleSub(item.id)}
                 title="Record who this line is subbed out to and their cost — internal only, never shown to the client"
                 className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-1 border transition ${
@@ -456,6 +470,26 @@ export function PricingEditor({
           <span>Total</span><span>{formatCurrency(totals.total)}</span>
         </div>
       </div>
+
+      {/* Contract services summary — mirrors what the client sees on the proposal. */}
+      {(() => {
+        const ct = contractTotals(items)
+        if (!ct.hasContract) return null
+        return (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-sm">
+            <div className="font-semibold text-blue-900 mb-1.5">Contract services (shown separately to the client)</div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {([["Weekly", ct.weekly], ["Monthly", ct.monthly], ["Annual", ct.annual]] as const).map(([label, t]) => (
+                <div key={label}>
+                  <div className="text-[11px] uppercase tracking-wide text-blue-700/70">{label}</div>
+                  <div className="font-bold text-blue-900">{formatCurrency(t.subtotal)}</div>
+                  {t.vat > 0.005 && <div className="text-[11px] text-blue-700/70">{formatCurrency(t.total)} inc VAT</div>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Internal margin summary across subbed-out lines — editor only. */}
       {items.some((i) => i.subcontractorCost != null) && (() => {

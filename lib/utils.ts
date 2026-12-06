@@ -41,6 +41,21 @@ export type PricingItem = {
   vat: number // percentage per line
   discount: number // percentage per line
   isOptional: boolean
+  // null/undefined = one-off; "weekly" | "monthly" | "annual" = recurring
+  // contract service priced per that period (see contractTotals).
+  billingPeriod?: string | null
+}
+
+export type BillingPeriod = "weekly" | "monthly" | "annual"
+
+export const BILLING_PERIOD_LABELS: Record<BillingPeriod, string> = {
+  weekly: "per week",
+  monthly: "per month",
+  annual: "per year",
+}
+
+export function isContractLine(item: PricingItem): boolean {
+  return item.billingPeriod === "weekly" || item.billingPeriod === "monthly" || item.billingPeriod === "annual"
 }
 
 export function lineNet(item: PricingItem): number {
@@ -55,12 +70,37 @@ export function lineGross(item: PricingItem): number {
   return net + (net * item.vat) / 100
 }
 
-// Optional items are shown but excluded from totals until accepted.
+// Optional items are shown but excluded from totals until accepted. Contract
+// (per-period) lines are also excluded — they're a running cost, not part of
+// the one-off job total that deposits and invoices are based on.
 export function calculateProposalTotals(items: PricingItem[]) {
-  const included = items.filter((i) => !i.isOptional)
+  const included = items.filter((i) => !i.isOptional && !isContractLine(i))
   const subtotal = included.reduce((sum, i) => sum + lineNet(i), 0)
   const vat = included.reduce((sum, i) => sum + (lineNet(i) * i.vat) / 100, 0)
   return { subtotal, vat, total: subtotal + vat }
+}
+
+// Contract services summed and normalised to weekly / monthly / annual cost.
+// Weeks↔months use 52 weeks and 12 months a year (the standard contract-
+// cleaning convention: weekly × 52 ÷ 12 = monthly).
+export function contractTotals(items: PricingItem[]) {
+  const lines = items.filter(isContractLine)
+  let weeklyNet = 0
+  let weeklyVat = 0
+  for (const line of lines) {
+    const net = lineNet(line)
+    const perWeek =
+      line.billingPeriod === "weekly" ? net : line.billingPeriod === "monthly" ? (net * 12) / 52 : net / 52
+    weeklyNet += perWeek
+    weeklyVat += (perWeek * line.vat) / 100
+  }
+  const mk = (n: number, v: number) => ({ subtotal: n, vat: v, total: n + v })
+  return {
+    hasContract: lines.length > 0,
+    weekly: mk(weeklyNet, weeklyVat),
+    monthly: mk((weeklyNet * 52) / 12, (weeklyVat * 52) / 12),
+    annual: mk(weeklyNet * 52, weeklyVat * 52),
+  }
 }
 
 // Unambiguous money label for lists: "£1,000 + VAT = £1,200" — or just the
