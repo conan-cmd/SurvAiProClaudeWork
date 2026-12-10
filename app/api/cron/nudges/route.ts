@@ -16,7 +16,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
   const sent = await processDueScheduledNudges()
-  return NextResponse.json({ sent })
+  // Daily card-free trial reminders ride the same cron.
+  const { processTrialReminders } = await import("@/lib/trial-reminders")
+  const trialReminders = await processTrialReminders().catch((err) => {
+    console.error("Trial reminders failed:", err)
+    return 0
+  })
+  return NextResponse.json({ sent, trialReminders })
 }
 
 export async function POST() {

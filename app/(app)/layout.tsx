@@ -95,14 +95,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
-      {user.organization.subscriptionStatus === "trialing" && user.organization.currentPeriodEnd && (() => {
-        const days = Math.max(0, Math.ceil((user.organization.currentPeriodEnd.getTime() - Date.now()) / 86400000))
+      {(user.organization.subscriptionStatus === "trialing"
+        ? user.organization.currentPeriodEnd
+        : !user.organization.subscriptionStatus && user.organization.trialEndsAt) && (() => {
+        const end = user.organization.subscriptionStatus === "trialing"
+          ? user.organization.currentPeriodEnd!
+          : user.organization.trialEndsAt!
+        const days = Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86400000))
         const price = user.organization.isFoundingMember ? "£79/mo" : "£149/mo"
         return (
           <div className="no-print bg-amber-50 border-b border-amber-200 text-amber-800 text-sm text-center py-2 px-4">
             ⏳ <strong>{days} day{days !== 1 ? "s" : ""} left</strong> in your free trial — then {price}
             {user.organization.isFoundingMember ? " (founding price, locked for life)" : ""}.{" "}
-            <Link href="/settings" className="underline font-medium">Manage</Link>
+            <Link href={user.organization.subscriptionStatus === "trialing" ? "/settings" : "/subscribe"} className="underline font-medium">
+              {user.organization.subscriptionStatus === "trialing" ? "Manage" : "Choose a plan"}
+            </Link>
           </div>
         )
       })()}

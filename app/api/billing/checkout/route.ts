@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
   const org = await db.organization.findUnique({
     where: { id: user.organizationId },
-    select: { id: true, email: true, stripeCustomerId: true },
+    select: { id: true, email: true, stripeCustomerId: true, trialEndsAt: true, subscriptionStatus: true },
   })
   if (!org) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -29,7 +29,13 @@ export async function POST(request: NextRequest) {
 
   const origin = publicBaseUrl(request.nextUrl.origin)
   try {
+    // Honour whatever is left of the card-free trial; after it (or with a past
+    // subscription) the card charges from day one.
+    const trialDays = org.trialEndsAt && !org.subscriptionStatus
+      ? Math.max(0, Math.ceil((org.trialEndsAt.getTime() - Date.now()) / 86400000))
+      : 0
     const session = await createSubscriptionCheckout({
+      trialDays,
       plan: parsed.data.plan,
       amountPence: tier[parsed.data.plan].amountPence,
       founding,

@@ -178,17 +178,21 @@ export async function createSubscriptionCheckout(params: {
   customerEmail?: string | null
   successUrl: string
   cancelUrl: string
+  // Remaining free days to honour (0/undefined = card charges immediately).
+  trialDays?: number
 }) {
   const interval = params.plan === "annual" ? "year" : "month"
   const name = `SurvAIPro® — ${params.founding ? "Founding " : ""}${params.plan === "annual" ? "Annual" : "Monthly"}`
   const body: Record<string, string> = {
     mode: "subscription",
+    ...(params.trialDays && params.trialDays > 0
+      ? { "subscription_data[trial_period_days]": String(params.trialDays) }
+      : {}),
     "line_items[0][price_data][currency]": "gbp",
     "line_items[0][price_data][recurring][interval]": interval,
     "line_items[0][price_data][unit_amount]": String(params.amountPence),
     "line_items[0][price_data][product_data][name]": name,
     "line_items[0][quantity]": "1",
-    "subscription_data[trial_period_days]": "14",
     "subscription_data[metadata][organizationId]": params.organizationId,
     "subscription_data[metadata][plan]": params.plan,
     "subscription_data[metadata][founding]": params.founding ? "true" : "false",

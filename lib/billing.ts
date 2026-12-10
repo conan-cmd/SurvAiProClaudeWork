@@ -4,13 +4,18 @@ import { stripeEnabled } from "./stripe"
 
 // Access is granted while trialing/active (or past_due — Stripe is still retrying),
 // or if the org is exempt (existing/comped). Billing off entirely → open access.
-export function hasActiveAccess(org: {
+type AccessOrg = {
   billingExempt: boolean
   freeAccess?: boolean
   subscriptionStatus: string | null
   subscriptionPausedUntil?: Date | null
   cryptoAccessUntil?: Date | null
-}): boolean {
+  trialEndsAt?: Date | null
+}
+
+// Access through anything EXCEPT the card-free trial — used by the subscribe
+// page so trialists can still reach checkout to add a card early.
+export function hasPaidAccess(org: AccessOrg): boolean {
   if (!stripeEnabled()) return true
   if (org.billingExempt) return true
   // Comp/tester free access via an access code (revocable).
@@ -21,6 +26,12 @@ export function hasActiveAccess(org: {
   // Paused (billing suspended) → no access until they resume.
   if (org.subscriptionPausedUntil && org.subscriptionPausedUntil.getTime() > Date.now()) return false
   return ["trialing", "active", "past_due"].includes(org.subscriptionStatus || "")
+}
+
+export function hasActiveAccess(org: AccessOrg): boolean {
+  if (hasPaidAccess(org)) return true
+  // Card-free trial: in and working the moment they register, no card needed.
+  return Boolean(org.trialEndsAt && org.trialEndsAt.getTime() > Date.now() && !org.subscriptionPausedUntil)
 }
 
 // Writes a Stripe subscription's state onto the owning organization. Resolves the

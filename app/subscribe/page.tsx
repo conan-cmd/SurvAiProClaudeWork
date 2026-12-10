@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/session"
 import { db } from "@/lib/db"
 import { retrieveCheckoutSession, retrieveSubscription, FOUNDING_LIMIT } from "@/lib/stripe"
 import { coinbaseEnabled } from "@/lib/coinbase"
-import { hasActiveAccess, applySubscription } from "@/lib/billing"
+import { hasPaidAccess, applySubscription } from "@/lib/billing"
 import { SubscribePlans } from "@/components/subscribe-plans"
 
 export const dynamic = "force-dynamic"
@@ -24,24 +24,8 @@ export default async function SubscribePage({
       if (session.subscription) {
         const sub = await retrieveSubscription(session.subscription as string)
         await applySubscription(sub)
-        // Fire the GHL "trial started" lifecycle event (best-effort — never blocks).
-        try {
-          const { ghlEnabled, sendGhlEvent } = await import("@/lib/ghl")
-          if (ghlEnabled()) {
-            await sendGhlEvent({
-              event: "trial_started",
-              email: user.email,
-              name: user.name,
-              company: user.organization?.name,
-              phone: user.organization?.phone,
-              plan: (sub as { metadata?: { plan?: string } }).metadata?.plan || null,
-              organizationId: user.organizationId,
-              signedUpAt: new Date().toISOString(),
-            })
-          }
-        } catch (e) {
-          console.error("GHL trial_started failed:", e)
-        }
+        // trial_started now fires at registration (card-free trial); the Stripe
+        // webhook sends subscription lifecycle events from here on.
       }
     } catch (e) {
       console.error("Subscribe verify failed:", e)
@@ -55,11 +39,15 @@ export default async function SubscribePage({
     where: { id: user.organizationId },
     select: {
       billingExempt: true, freeAccess: true, subscriptionStatus: true,
-      subscriptionPausedUntil: true, cryptoAccessUntil: true,
+      subscriptionPausedUntil: true, cryptoAccessUntil: true, trialEndsAt: true,
     },
   })
-  // Already have access → no need for the paywall.
-  if (org && hasActiveAccess(org)) redirect("/dashboard")
+  // Paid/comped access → no paywall. Card-free trialists CAN reach this page
+  // (to add a card early); expired trialists land here from the access gate.
+  if (org && hasPaidAccess(org)) redirect("/dashboard")
+  const trialExpired = Boolean(
+    org?.trialEndsAt && org.trialEndsAt.getTime() <= Date.now() && !org.subscriptionStatus
+  )
 
   const cryptoEnabled = coinbaseEnabled()
 
@@ -74,6 +62,7 @@ export default async function SubscribePage({
 
   return (
     <SubscribePlans
+      trialExpired={trialExpired}
       founding={founding}
       slotsLeft={Math.max(0, FOUNDING_LIMIT - foundingUsed)}
       lapsed={org?.subscriptionStatus === "canceled" || org?.subscriptionStatus === "unpaid"}

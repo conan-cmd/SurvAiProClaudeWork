@@ -242,6 +242,8 @@ model Organization {
   // Referral programme
   referralCode          String?         @unique
   referredByCode        String?
+  // Card-free trial: access until this date without any Stripe subscription.
+  trialEndsAt           DateTime?
   galleryPhotos         GalleryPhoto[]
 
   createdAt             DateTime        @default(now())

@@ -49,6 +49,8 @@ export async function POST(request: NextRequest) {
     const organization = await db.organization.create({
       data: {
         name: companyName,
+        // Card-free trial starts the moment the account exists.
+        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         ...(referredByCode ? { referredByCode } : {}),
         users: {
           create: {
@@ -87,6 +89,24 @@ export async function POST(request: NextRequest) {
       console.error("Sample survey seed failed:", err)
     }
 
+    // Card-free trial = the trial starts NOW: fire the GHL lifecycle event here
+    // (checkout completion later fires subscription_active via the webhook).
+    try {
+      const { ghlEnabled, sendGhlEvent } = await import("@/lib/ghl")
+      if (ghlEnabled()) {
+        await sendGhlEvent({
+          event: "trial_started",
+          email,
+          name: name || null,
+          company: companyName,
+          organizationId: organization.id,
+          signedUpAt: new Date().toISOString(),
+        })
+      }
+    } catch (err) {
+      console.error("GHL trial_started failed:", err)
+    }
+
     // Tell the admins the moment an account exists — the trial-started alert
     // only fires at checkout, which misses everyone who stalls at the plan
     // picker (exactly who's worth a follow-up). Best-effort, never blocks.
@@ -102,9 +122,9 @@ export async function POST(request: NextRequest) {
           html: `<div style="font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">
             <p><strong>${companyName}</strong> just created a SurvAIPro account.</p>
             <p>Email: ${email}${name ? `<br/>Name: ${name}` : ""}</p>
-            <p style="color:#6b7280;font-size:13px">They haven't picked a plan yet — a separate alert follows if they start a trial. See Admin &rarr; Usage for detail.</p>
+            <p style="color:#6b7280;font-size:13px">Their 14-day card-free trial has started. A separate alert follows if they add a card and subscribe. See Admin &rarr; Usage for detail.</p>
           </div>`,
-          text: `${companyName} just created a SurvAIPro account.\nEmail: ${email}${name ? `\nName: ${name}` : ""}\n\nThey haven't picked a plan yet — a separate alert follows if they start a trial.`,
+          text: `${companyName} just created a SurvAIPro account.\nEmail: ${email}${name ? `\nName: ${name}` : ""}\n\nTheir 14-day card-free trial has started. A separate alert follows if they subscribe.`,
         })
       }
     } catch (err) {

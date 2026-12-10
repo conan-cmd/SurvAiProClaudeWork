@@ -28,11 +28,12 @@ const FEATURES = [
 
 export function SubscribePlans({
   lapsed = false,
+  trialExpired = false,
   founding = false,
   slotsLeft = 0,
   pausedUntil = null,
   cryptoEnabled = false,
-}: { lapsed?: boolean; founding?: boolean; slotsLeft?: number; pausedUntil?: string | null; cryptoEnabled?: boolean }) {
+}: { lapsed?: boolean; trialExpired?: boolean; founding?: boolean; slotsLeft?: number; pausedUntil?: string | null; cryptoEnabled?: boolean }) {
   const [plan, setPlan] = useState<Plan>("annual")
   const [busy, setBusy] = useState(false)
   const [code, setCode] = useState("")
@@ -131,12 +132,14 @@ export function SubscribePlans({
       <MetaPixel />
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-xl p-6 md:p-8">
         <h1 className="text-2xl font-bold text-brand-navy mb-1">
-          {lapsed ? "Reactivate your subscription" : "Start your 14-day free trial"}
+          {lapsed ? "Reactivate your subscription" : trialExpired ? "Your free trial has ended" : "Choose your plan"}
         </h1>
         <p className="text-gray-600 mb-4">
           {lapsed
             ? "Your subscription has ended — choose a plan to get back in."
-            : "Full access to everything. Cancel anytime before day 14 and you won't be charged."}
+            : trialExpired
+              ? "Everything you built is saved — pick a plan to carry on right where you left off."
+              : "Any remaining free-trial days are honoured before your card is charged."}
         </p>
 
         {founding && (

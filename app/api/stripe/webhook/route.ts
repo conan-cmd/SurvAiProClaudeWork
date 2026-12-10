@@ -53,14 +53,14 @@ export async function POST(request: NextRequest) {
         if (connectedAccount) return NextResponse.json({ received: true })
         const sub = await retrieveSubscription(subId)
         await applySubscription(sub)
-        await forwardToGhl(obj.customer as string | undefined, "trial_started", null, request.nextUrl.origin)
-        // Tell the platform admins a trial just started (checkout completes
-        // exactly once, so no dedupe needed). Best-effort.
-        if ((sub as { status?: string }).status === "trialing") {
-          notifyTrialStarted(sub as TrialSub, request.nextUrl.origin).catch((err) =>
-            console.error("Trial alert failed:", err)
-          )
-        }
+        // Card-free trials fire trial_started at registration; a completed
+        // checkout now means the card is in — the subscription is live.
+        await forwardToGhl(obj.customer as string | undefined, "subscription_active", null, request.nextUrl.origin)
+        // Tell the platform admins (checkout completes exactly once, so no
+        // dedupe needed). Best-effort.
+        notifyTrialStarted(sub as TrialSub, request.nextUrl.origin).catch((err) =>
+          console.error("Subscribe alert failed:", err)
+        )
       } else if (obj.payment_status === "paid") {
         // One-off payment session = a client deposit. The proposal id rides in
         // the session metadata; older sessions are matched by stored session id.
@@ -157,10 +157,10 @@ async function notifyTrialStarted(sub: TrialSub, origin: string) {
   await sendEmail({
     to: adminEmails(),
     fromName: "SurvAIPro",
-    subject: `🎉 New SurvAIPro trial — ${org.name}`,
+    subject: `💳 New SurvAIPro subscription — ${org.name}`,
     html: `
       <div style="font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.7;color:#111827;max-width:540px">
-        <p><strong>${org.name}</strong> just started a free trial (${plan}${founding}${trialEnds ? `, converts ${trialEnds}` : ""}).</p>
+        <p><strong>${org.name}</strong> added their card and subscribed (${plan}${founding}${trialEnds ? `, first charge ${trialEnds}` : " — billing from today"}).</p>
         <p style="margin:4px 0">
           ${owner ? `${owner.name || "Owner"} — <a href="mailto:${owner.email}">${owner.email}</a><br/>` : ""}
           ${org.website ? `<a href="${org.website}">${org.website}</a><br/>` : ""}

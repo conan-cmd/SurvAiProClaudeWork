@@ -77,6 +77,7 @@ export default function SignupPage() {
       })
       // Ad-conversion: a completed signup (fires only when a pixel id is set).
       metaTrack("CompleteRegistration")
+      metaTrack("StartTrial")
       if (signInResult?.error) {
         toast.success("Account created — please sign in")
         router.push("/auth/login")
@@ -84,7 +85,7 @@ export default function SignupPage() {
       }
 
       toast.success("Account created! Start your free trial.")
-      router.push("/subscribe")
+      router.push("/onboarding/branding")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Signup failed")
     } finally {

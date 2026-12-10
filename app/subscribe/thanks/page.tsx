@@ -11,8 +11,8 @@ export default function SubscribeThanksPage() {
   const router = useRouter()
 
   useEffect(() => {
-    metaTrack("StartTrial")
-    const t = setTimeout(() => router.replace("/onboarding/branding"), 2500)
+    metaTrack("Subscribe")
+    const t = setTimeout(() => router.replace("/dashboard"), 2500)
     return () => clearTimeout(t)
   }, [router])
 
@@ -23,15 +23,15 @@ export default function SubscribeThanksPage() {
         <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
           <Check className="w-7 h-7 text-emerald-600" />
         </div>
-        <h1 className="text-2xl font-bold text-brand-navy">You&apos;re in! 🎉</h1>
+        <h1 className="text-2xl font-bold text-brand-navy">You&apos;re all set! 🎉</h1>
         <p className="text-gray-600">
-          Your free trial has started — let&apos;s set up your branding so your first proposal looks the part.
+          Your subscription is active — any remaining free-trial days are honoured before your card is charged.
         </p>
         <button
-          onClick={() => router.replace("/onboarding/branding")}
+          onClick={() => router.replace("/dashboard")}
           className="w-full py-2.5 bg-brand-blue text-white font-semibold rounded-lg hover:bg-blue-700 transition"
         >
-          Set up my account →
+          Back to my dashboard →
         </button>
       </div>
     </div>
