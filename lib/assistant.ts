@@ -225,6 +225,9 @@ async function executeUpdatePricing(user: SessionUser, args: Record<string, unkn
   const change = parsePricingChange(args)
   const defaultVat = p.pricingLineItems.find((li) => !li.isOptional)?.vat ?? 20
 
+  const { snapshotPricing } = await import("./pricing-history")
+  await snapshotPricing(p.id, `Assistant (${user.name || user.email})`).catch(() => {})
+
   if (change.removeLineIds?.length) {
     await db.pricingLineItem.deleteMany({
       where: { id: { in: change.removeLineIds }, proposalId: p.id },

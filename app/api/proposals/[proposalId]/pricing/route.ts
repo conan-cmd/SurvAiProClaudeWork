@@ -3,6 +3,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { getCurrentUser } from "@/lib/session"
 import { resetApprovalIfEdited } from "@/lib/permissions"
+import { snapshotPricing, parsePricingHistory } from "@/lib/pricing-history"
 
 const lineItemSchema = z.object({
   id: z.string().optional(), // present = update, absent = create
@@ -43,6 +44,11 @@ export async function PUT(
     return NextResponse.json({ error: parsed.error.errors[0].message }, { status: 400 })
   }
 
+  // Preserve the outgoing table so it can be restored from the editor.
+  await snapshotPricing(proposal.id, user.name || user.email).catch((err) =>
+    console.error("Pricing snapshot failed:", err)
+  )
+
   const items = await db.$transaction(async (tx) => {
     await tx.pricingLineItem.deleteMany({ where: { proposalId: proposal.id } })
     await tx.pricingLineItem.createMany({
@@ -70,4 +76,19 @@ export async function PUT(
   await resetApprovalIfEdited(proposal.id, user, proposal)
 
   return NextResponse.json(items)
+}
+
+// Pricing version history for the restore dialog.
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: { proposalId: string } }
+) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const proposal = await db.proposal.findFirst({
+    where: { id: params.proposalId, organizationId: user.organizationId },
+    select: { pricingHistory: true },
+  })
+  if (!proposal) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  return NextResponse.json({ history: parsePricingHistory(proposal.pricingHistory) })
 }

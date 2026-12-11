@@ -493,6 +493,8 @@ model Proposal {
   // auto-bucketed from status (draft-ish → first stage, sent → second).
   pipelineStageId       String?
   // JSON NudgeRecord[] — every reminder sent: when, which template, by whom.
+  // Pricing version snapshots (JSON, capped) — see lib/pricing-history.ts
+  pricingHistory        String?
   nudgeHistory          String?
 
   // Sign-off workflow (for draft-only surveyors — see User.canSendProposals)

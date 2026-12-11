@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Plus, Trash2, Copy, HardHat, GripVertical, Sparkles, Loader2 } from "lucide-react"
+import { Plus, Trash2, Copy, HardHat, GripVertical, Sparkles, Loader2 , History } from "lucide-react"
 import { formatCurrency, calculateProposalTotals, contractTotals, lineNet } from "@/lib/utils"
 
 export type EditableLineItem = {
@@ -53,6 +53,38 @@ export function PricingEditor({
     })
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle")
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Pricing version history (snapshots taken server-side before every change).
+  type Snapshot = { at: string; by: string | null; items: Omit<EditableLineItem, "id">[] }
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [history, setHistory] = useState<Snapshot[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+
+  const openHistory = async () => {
+    setHistoryOpen(true)
+    setHistoryLoading(true)
+    try {
+      const res = await fetch(`/api/proposals/${proposalId}/pricing`)
+      const d = await res.json()
+      setHistory(Array.isArray(d.history) ? d.history : [])
+    } catch {
+      toast.error("Couldn't load the pricing history")
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  const restoreSnapshot = (snap: Snapshot) => {
+    if (!confirm("Restore this version? The current table is saved to history first, so you can undo.")) return
+    setItems(
+      snap.items.map((it, i) => ({
+        ...it,
+        id: `restored-${Date.now()}-${i}`,
+        order: i,
+      }))
+    )
+    setHistoryOpen(false)
+    toast.success("Version restored — saving")
+  }
   const isFirst = useRef(true)
 
   // Debounced autosave of the whole table
@@ -408,6 +440,11 @@ export function PricingEditor({
           {suggesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
           Suggest upsells
         </button>
+        <button type="button" onClick={openHistory}
+          title="Earlier versions of this pricing table — restore any of them"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg px-2.5 py-1 hover:bg-gray-50">
+          <History className="w-3.5 h-3.5" /> History
+        </button>
         {area > 0 && (
           <button type="button" onClick={() => addMeasuredItem(area, "m²")}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 hover:bg-emerald-100">
@@ -514,6 +551,52 @@ export function PricingEditor({
           </div>
         )
       })()}
+
+      {historyOpen && (
+        <div className="no-print fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          onClick={() => setHistoryOpen(false)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-3 max-h-[80dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-bold text-brand-navy flex items-center gap-2">
+              <History className="w-4 h-4" /> Pricing history
+            </h3>
+            {historyLoading ? (
+              <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>
+            ) : history.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No earlier versions yet — a snapshot is saved automatically every time the pricing changes from now on.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {history.map((snap, i) => {
+                  const t = calculateProposalTotals(snap.items)
+                  return (
+                    <div key={snap.at + i} className="flex items-center justify-between gap-3 border rounded-lg px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-gray-800">
+                          {new Date(snap.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                          <span className="text-gray-400 font-normal"> · {snap.items.length} line{snap.items.length === 1 ? "" : "s"}</span>
+                        </div>
+                        <div className="text-xs text-gray-500 truncate">
+                          {formatCurrency(t.subtotal)} net{snap.by ? ` · ${snap.by}` : ""}
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => restoreSnapshot(snap)}
+                        className="shrink-0 px-3 py-1.5 text-xs font-semibold border rounded-lg text-brand-blue border-blue-200 hover:bg-blue-50">
+                        Restore
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button onClick={() => setHistoryOpen(false)}
+                className="px-4 py-2 border rounded-lg text-sm font-medium hover:bg-gray-50">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
