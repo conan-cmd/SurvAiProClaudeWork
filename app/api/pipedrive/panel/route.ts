@@ -140,9 +140,9 @@ async function handle(request: NextRequest) {
   if (proposal.depositPaidAt) {
     deposit = `Paid${proposal.depositAmount ? ` ${formatCurrency(proposal.depositAmount)}` : ""} on ${proposal.depositPaidAt.toLocaleDateString("en-GB")}`
   } else if (proposal.signedAt) {
-    const { computeDeposit } = await import("@/lib/stripe")
+    const { computeDepositFor } = await import("@/lib/stripe")
     const agreed = proposal.agreedTotal ?? totals.total
-    const due = computeDeposit(org!.depositRules, proposal.survey.isResidential, agreed)
+    const due = computeDepositFor(proposal.depositOverride, org!.depositRules, proposal.survey.isResidential, agreed)
     deposit = due > 0 ? `Due ${formatCurrency(due)}` : "None due"
   }
 

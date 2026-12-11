@@ -493,6 +493,8 @@ model Proposal {
   // auto-bucketed from status (draft-ish → first stage, sent → second).
   pipelineStageId       String?
   // JSON NudgeRecord[] — every reminder sent: when, which template, by whom.
+  // Per-proposal deposit override (JSON {type,value}); null = org rules.
+  depositOverride       String?
   // Pricing version snapshots (JSON, capped) — see lib/pricing-history.ts
   pricingHistory        String?
   nudgeHistory          String?

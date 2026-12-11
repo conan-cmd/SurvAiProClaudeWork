@@ -3,7 +3,7 @@ import { db } from "@/lib/db"
 import { ProposalDocument } from "@/components/proposal-document"
 import { AcceptanceBlock } from "@/components/signature-pad"
 import { DepositCard } from "@/components/deposit-card"
-import { computeDeposit, retrieveCheckoutSession } from "@/lib/stripe"
+import { computeDepositFor, retrieveCheckoutSession } from "@/lib/stripe"
 import { calculateProposalTotals, formatCurrency, lineGross } from "@/lib/utils"
 import { ReadTracker } from "@/components/read-tracker"
 import { markDepositPaid } from "@/lib/deposit"
@@ -107,7 +107,7 @@ export default async function SharedProposalPage({
   // for proposals signed before optional-selection existed.
   const agreedTotal = p.agreedTotal ?? calculateProposalTotals(p.pricingLineItems).total
   const depositDue = p.signedAt && !p.depositPaidAt
-    ? computeDeposit(p.organization.depositRules, p.survey.isResidential, agreedTotal)
+    ? computeDepositFor(p.depositOverride, p.organization.depositRules, p.survey.isResidential, agreedTotal)
     : 0
 
   // Whose name/email/headshot/signature represents this proposal (org default

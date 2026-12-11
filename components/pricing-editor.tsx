@@ -26,12 +26,14 @@ const UNITS = ["each", "hours", "days", "m²", "m", "visit", "item"]
 
 export function PricingEditor({
   proposalId,
+  initialDepositOverride = null,
   initialItems,
   onItemsChange,
   measuredAreaSqm,
   measuredLinearMeters,
 }: {
   proposalId: string
+  initialDepositOverride?: string | null
   initialItems: EditableLineItem[]
   onItemsChange?: (items: EditableLineItem[]) => void
   // Measurements taken on the survey aerial, offered as one-tap line items.
@@ -56,6 +58,39 @@ export function PricingEditor({
   // Pricing version history (snapshots taken server-side before every change).
   type Snapshot = { at: string; by: string | null; items: Omit<EditableLineItem, "id">[] }
   const [historyOpen, setHistoryOpen] = useState(false)
+  // Per-proposal deposit override ("" = org default).
+  const parseOverride = (j: string | null): string => {
+    if (!j) return ""
+    try {
+      const o = JSON.parse(j)
+      if (o.type === "NONE") return "NONE"
+      if (o.type === "PERCENT") return `P${o.value}`
+      if (o.type === "FIXED") return "FIXED"
+    } catch { /* default */ }
+    return ""
+  }
+  const [depositChoice, setDepositChoice] = useState<string>(() => parseOverride(initialDepositOverride))
+  const [fixedDeposit, setFixedDeposit] = useState<string>(() => {
+    if (!initialDepositOverride) return ""
+    try { const o = JSON.parse(initialDepositOverride); return o.type === "FIXED" && o.value ? String(o.value) : "" } catch { return "" }
+  })
+
+  const saveDeposit = async (choice: string, fixed?: string) => {
+    setDepositChoice(choice)
+    const body =
+      choice === "" ? null
+      : choice === "NONE" ? { type: "NONE" }
+      : choice === "FIXED" ? { type: "FIXED", value: Math.max(0, num(fixed ?? fixedDeposit)) }
+      : { type: "PERCENT", value: Number(choice.slice(1)) }
+    if (choice === "FIXED" && (!body || !("value" in body) || !body.value)) return // wait for an amount
+    const res = await fetch(`/api/proposals/${proposalId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ depositOverride: body }),
+    })
+    if (res.ok) toast.success(choice === "" ? "Deposit back to your business default" : "Deposit updated for this proposal")
+    else toast.error("Couldn't save the deposit setting")
+  }
   const [history, setHistory] = useState<Snapshot[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
 
@@ -506,6 +541,32 @@ export function PricingEditor({
         <div className="flex justify-between font-bold text-brand-navy text-base">
           <span>Total</span><span>{formatCurrency(totals.total)}</span>
         </div>
+      </div>
+
+      {/* Per-proposal deposit — for when a client kicks back on the standard % */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-gray-500">Deposit required:</span>
+        <select value={depositChoice.startsWith("P") || depositChoice === "" || depositChoice === "NONE" || depositChoice === "FIXED" ? depositChoice : ""}
+          onChange={(e) => saveDeposit(e.target.value)}
+          className={`text-sm border rounded-lg px-2 py-1 font-medium ${depositChoice ? "bg-blue-50 border-blue-300 text-blue-800" : "text-gray-600"}`}>
+          <option value="">Business default</option>
+          <option value="NONE">No deposit</option>
+          <option value="P10">10%</option>
+          <option value="P25">25%</option>
+          <option value="P50">50%</option>
+          <option value="FIXED">Fixed £ amount…</option>
+        </select>
+        {depositChoice === "FIXED" && (
+          <input type="number" min="0" value={fixedDeposit} placeholder="£"
+            onChange={(e) => setFixedDeposit(e.target.value)}
+            onBlur={() => saveDeposit("FIXED")}
+            className="w-28 text-sm border rounded-lg px-2 py-1" />
+        )}
+        {depositChoice && depositChoice !== "NONE" && depositChoice !== "FIXED" && (
+          <span className="text-xs text-gray-400">
+            = {formatCurrency((totals.total * Number(depositChoice.slice(1))) / 100)} on today's total
+          </span>
+        )}
       </div>
 
       {/* Contract services summary — mirrors what the client sees on the proposal. */}

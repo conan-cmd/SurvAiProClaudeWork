@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { stripeEnabled, createDepositCheckout, computeDeposit } from "@/lib/stripe"
+import { stripeEnabled, createDepositCheckout, computeDepositFor } from "@/lib/stripe"
 import { calculateProposalTotals } from "@/lib/utils"
 import { publicBaseUrl } from "@/lib/public-url"
 
@@ -38,7 +38,8 @@ export async function POST(
   }
 
   const totals = calculateProposalTotals(p.pricingLineItems)
-  const deposit = computeDeposit(
+  const deposit = computeDepositFor(
+    p.depositOverride,
     p.organization.depositRules,
     p.survey.isResidential,
     totals.total

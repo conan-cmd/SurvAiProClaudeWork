@@ -283,6 +283,28 @@ export async function verifyWebhook(payload: string, sigHeader: string | null, s
 
 export type DepositRule = { type: "PERCENT" | "FIXED" | "NONE"; value: number }
 
+// Per-proposal override (JSON {type:"NONE"|"PERCENT"|"FIXED", value}) wins
+// over the org's deposit rules — set from the pricing editor when a client
+// pushes back on the standard percentage.
+export function computeDepositFor(
+  depositOverride: string | null | undefined,
+  rulesJson: string | null,
+  isResidential: boolean,
+  totalIncVat: number
+): number {
+  if (depositOverride && totalIncVat > 0) {
+    try {
+      const o = JSON.parse(depositOverride) as { type?: string; value?: number }
+      if (o.type === "NONE") return 0
+      if (o.type === "PERCENT" && o.value) return Math.round(((totalIncVat * o.value) / 100) * 100) / 100
+      if (o.type === "FIXED" && o.value) return Math.round(Math.min(o.value, totalIncVat) * 100) / 100
+    } catch {
+      /* malformed override — fall back to org rules */
+    }
+  }
+  return computeDeposit(rulesJson, isResidential, totalIncVat)
+}
+
 export function computeDeposit(
   rulesJson: string | null,
   isResidential: boolean,

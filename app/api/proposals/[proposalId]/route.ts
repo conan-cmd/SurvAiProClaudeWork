@@ -17,6 +17,11 @@ const updateProposalSchema = z.object({
   markAccepted: z.boolean().optional(),
   // Pipeline board column; null returns the card to auto-bucketing.
   pipelineStageId: z.string().max(100).nullable().optional(),
+  // Per-proposal deposit override; null restores the org default.
+  depositOverride: z
+    .object({ type: z.enum(["NONE", "PERCENT", "FIXED"]), value: z.number().min(0).max(1000000).optional() })
+    .nullable()
+    .optional(),
 })
 
 export async function GET(
@@ -78,6 +83,10 @@ export async function PATCH(
 
   const data: Record<string, unknown> = { ...parsed.data }
   delete data.markAccepted
+  if (parsed.data.depositOverride !== undefined) {
+    data.depositOverride =
+      parsed.data.depositOverride === null ? null : JSON.stringify(parsed.data.depositOverride)
+  }
   if (parsed.data.status === "SENT" && existing.status !== "SENT") {
     data.sentAt = new Date()
   }

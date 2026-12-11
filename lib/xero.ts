@@ -1,7 +1,7 @@
 import "server-only"
 import { db } from "@/lib/db"
 import { encryptSecret, decryptSecret } from "@/lib/crypto"
-import { computeDeposit } from "@/lib/stripe"
+import { computeDepositFor } from "@/lib/stripe"
 
 // Per-firm Xero accounting integration (OAuth 2). v1 scope: when a client
 // pays their deposit through SurvAIPro, raise a DRAFT deposit invoice in the
@@ -173,7 +173,7 @@ export async function createDepositInvoice(proposalId: string): Promise<DepositI
     const agreed = proposal.agreedTotal ?? calculateProposalTotals(proposal.pricingLineItems).total
     const gross =
       proposal.depositAmount ??
-      computeDeposit(org.depositRules, proposal.survey.isResidential, agreed)
+      computeDepositFor(proposal.depositOverride, org.depositRules, proposal.survey.isResidential, agreed)
     if (!gross || gross <= 0) return { status: "skipped", reason: "no_deposit" }
 
     const today = new Date().toISOString().slice(0, 10)

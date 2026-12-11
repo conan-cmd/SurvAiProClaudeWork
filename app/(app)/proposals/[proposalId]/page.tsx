@@ -59,6 +59,7 @@ type ProposalData = {
   xeroBalanceInvoiceId: string | null
   xeroBalanceInvoiceNumber: string | null
   pipedriveDealId: string | null
+  depositOverride: string | null
   lastNudgeAt: string | null
   nudgeHistory: string | null
   scheduledNudge: string | null
@@ -1294,6 +1295,7 @@ export default function ProposalEditorPage() {
               {section.type === "pricing" ? (
                 <PricingEditor
                   proposalId={proposal.id}
+                  initialDepositOverride={proposal.depositOverride}
                   initialItems={proposal.pricingLineItems}
                   measuredAreaSqm={proposal.survey.areaSqm}
                   measuredLinearMeters={proposal.survey.linearMeters}
