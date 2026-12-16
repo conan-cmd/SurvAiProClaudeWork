@@ -41,7 +41,17 @@ export type GhlPayload = {
   proposalsCount?: number
   ramsCount?: number
   signedUpAt?: string | null
+  // CRM matching extras (Damian): the app-side user id, when the trial ends,
+  // and an explicit test-event marker (derived from the email when not given).
+  userId?: string
+  trialEndsAt?: string | null
+  isTest?: boolean
   [k: string]: unknown
+}
+
+// Test signups: our own probe conventions, never real customers.
+export function isTestSignup(email: string): boolean {
+  return /\+ghltest|^claude-[a-z0-9-]*probe|@example\./i.test(email)
 }
 
 // Returns a result so admin tooling can report success; existing callers can keep
@@ -57,6 +67,8 @@ export async function sendGhlEvent(
     ...payload,
     firstName: firstName || undefined,
     lastName: rest.length ? rest.join(" ") : undefined,
+    // Always present so CRM automations can branch on it without null checks.
+    isTest: payload.isTest ?? isTestSignup(payload.email),
     occurredAt: new Date().toISOString(),
   }
   try {

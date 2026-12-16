@@ -46,11 +46,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Create organization and owner user together
+    const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
     const organization = await db.organization.create({
       data: {
         name: companyName,
         // Card-free trial starts the moment the account exists.
-        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        trialEndsAt,
         ...(referredByCode ? { referredByCode } : {}),
         users: {
           create: {
@@ -61,6 +62,7 @@ export async function POST(request: NextRequest) {
           },
         },
       },
+      include: { users: { select: { id: true }, take: 1 } },
     })
 
     // Seed a sample survey so the first session has something to open and a
@@ -100,6 +102,8 @@ export async function POST(request: NextRequest) {
           name: name || null,
           company: companyName,
           organizationId: organization.id,
+          userId: organization.users[0]?.id,
+          trialEndsAt: trialEndsAt.toISOString(),
           signedUpAt: new Date().toISOString(),
         })
       }

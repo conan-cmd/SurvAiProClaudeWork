@@ -101,12 +101,12 @@ export async function POST(request: NextRequest) {
 // Resolves the org (and its owner's contact) from the Stripe customer id and
 // forwards the event to GoHighLevel.
 async function forwardToGhl(customerId: string | undefined, ghlEvent: string, status: string | null, origin: string) {
-  if (!customerId || !process.env.GHL_WEBHOOK_URL) return
+  if (!customerId) return
   const org = await db.organization.findFirst({
     where: { stripeCustomerId: customerId },
     select: {
-      name: true, email: true, subscriptionPlan: true,
-      users: { where: { role: "OWNER" }, select: { email: true, name: true }, take: 1 },
+      id: true, name: true, email: true, subscriptionPlan: true, trialEndsAt: true,
+      users: { where: { role: "OWNER" }, select: { id: true, email: true, name: true }, take: 1 },
     },
   })
   if (!org) return
@@ -120,6 +120,9 @@ async function forwardToGhl(customerId: string | undefined, ghlEvent: string, st
     company: org.name,
     plan: org.subscriptionPlan,
     status,
+    organizationId: org.id,
+    userId: owner?.id,
+    trialEndsAt: org.trialEndsAt?.toISOString() ?? null,
     billingUrl: `${publicBaseUrl(origin)}/settings`,
   })
 }
