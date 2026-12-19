@@ -1,0 +1,56 @@
+# Codemagic cloud builds for the SurvAIPro mobile apps (mobile/ — Capacitor).
+# Connect this repo at codemagic.io, then:
+#  - Android: add your upload keystore under Team → Code signing identities and
+#    reference its group below (uncomment), or download the unsigned .aab and
+#    sign in Android Studio.
+#  - iOS: add an App Store Connect API key integration named "SurvAIPro ASC"
+#    (Teams → Integrations) — signing certificates are then managed for you.
+workflows:
+  android-release:
+    name: Android — Google Play bundle
+    max_build_duration: 60
+    environment:
+      java: 17
+      node: 20
+      # android_signing:
+      #   - survaipro_keystore
+    scripts:
+      - name: Install mobile dependencies
+        script: cd mobile && npm ci
+      - name: Sync Capacitor config into the native project
+        script: cd mobile && npx cap sync android
+      - name: Build release bundle
+        script: cd mobile/android && chmod +x gradlew && ./gradlew bundleRelease
+    artifacts:
+      - mobile/android/app/build/outputs/**/*.aab
+      - mobile/android/app/build/outputs/**/*.apk
+
+  ios-release:
+    name: iOS — TestFlight / App Store
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: SurvAIPro ASC
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.survaipro.app
+    scripts:
+      - name: Install mobile dependencies
+        script: cd mobile && npm ci
+      - name: Sync Capacitor config into the native project
+        script: cd mobile && npx cap sync ios
+      - name: Build signed IPA
+        script: |
+          cd mobile/ios/App
+          xcode-project use-profiles
+          xcode-project build-ipa --workspace App.xcworkspace --scheme App
+    artifacts:
+      - mobile/ios/App/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
