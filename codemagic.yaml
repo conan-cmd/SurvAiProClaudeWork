@@ -12,8 +12,8 @@ workflows:
     environment:
       java: 21
       node: 20
-      # android_signing:
-      #   - survaipro_keystore
+      android_signing:
+        - survaipro_keystore
     scripts:
       - name: Install mobile dependencies
         script: cd mobile && npm ci
